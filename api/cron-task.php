@@ -80,7 +80,14 @@ function runRatesImport(PDO $pdo) {
         'http://www.cnb.cz/cs/financni_trhy/devizovy_trh/kurzy-devizoveho-trhu/denni_kurz.xml?date=' . $dmy,
     ];
     
-    foreach ($xmlUrls as $url) {
+    // XML jen když je rozšíření simplexml opravdu načtené – jinak by volání shodilo celý skript
+    // (v produkčním image se php83-simplexml nenačte kvůli nesouladu verzí) a nedošlo by na TXT fallback.
+    $canXml = function_exists('simplexml_load_string');
+    if (!$canXml) {
+        echo "[Cron] Rozšíření simplexml není k dispozici, používám textový kurzovní lístek ČNB.\n";
+        $tried[] = ['url' => 'simplexml', 'http_code' => 0, 'err' => 'rozsireni simplexml neni nactene'];
+    }
+    foreach (($canXml ? $xmlUrls : []) as $url) {
         list($body, $info, $err) = httpGetRequest($url);
         $tried[] = ['url' => $url, 'http_code' => $info['http_code'] ?? 0, 'err' => $err];
         
